@@ -156,30 +156,36 @@ function(orbis_add_pkg target)
     list(APPEND files sce_module/${name})
   endforeach()
 
+  # Assets are not copied: orbis-mkgp4 reads them where they are (-C), a
+  # directory with all the files in it, but hidden ones and editor backups,
+  # when the package is made. The command line names the directories, not
+  # their files, so any number of them fit.
+  set(assets "")
+  set(asset_deps "")
   foreach(asset ${ARG_ASSETS})
     get_filename_component(asset ${asset} ABSOLUTE)
-    if(IS_DIRECTORY ${asset})
-      file(GLOB_RECURSE srcs CONFIGURE_DEPENDS ${asset}/*)
-      # Skip hidden files and editor backups.
-      list(FILTER srcs EXCLUDE REGEX "/\\.[^/]*$|~$")
-      list(SORT srcs)
-    else()
-      set(srcs ${asset})
+    file(RELATIVE_PATH dst ${CMAKE_CURRENT_SOURCE_DIR} ${asset})
+    if(dst STREQUAL "" OR dst MATCHES "^\\.\\./")
+      message(FATAL_ERROR "orbis_add_pkg: ${asset} is not in ${CMAKE_CURRENT_SOURCE_DIR}")
     endif()
-    foreach(src ${srcs})
-      file(RELATIVE_PATH dst ${CMAKE_CURRENT_SOURCE_DIR} ${src})
-      add_custom_command(OUTPUT ${app0}/${dst}
-        COMMAND ${CMAKE_COMMAND} -E copy ${src} ${app0}/${dst}
-        DEPENDS ${src} VERBATIM)
-      list(APPEND files ${dst})
-    endforeach()
+    if(IS_DIRECTORY ${asset})
+      # The directories too: removing a file changes its directory.
+      file(GLOB_RECURSE srcs CONFIGURE_DEPENDS LIST_DIRECTORIES true ${asset}/*)
+      list(APPEND asset_deps ${asset} ${srcs})
+    else()
+      list(APPEND asset_deps ${asset})
+    endif()
+    list(APPEND assets ${dst})
   endforeach()
+  if(assets)
+    list(PREPEND assets -C ${CMAKE_CURRENT_SOURCE_DIR})
+  endif()
 
   list(TRANSFORM files PREPEND ${app0}/ OUTPUT_VARIABLE deps)
   add_custom_command(OUTPUT ${pkg}
-    COMMAND ${MKGP4} -c ${ARG_CONTENT_ID} -o ${target}.gp4 ${files}
+    COMMAND ${MKGP4} -c ${ARG_CONTENT_ID} -o ${target}.gp4 ${files} ${assets}
     COMMAND ${MKPKG} -o ${pkg} ${target}.gp4
     WORKING_DIRECTORY ${app0}
-    DEPENDS ${deps} VERBATIM)
+    DEPENDS ${deps} ${asset_deps} VERBATIM)
   add_custom_target(${target}_pkg ALL DEPENDS ${pkg})
 endfunction()
