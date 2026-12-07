@@ -100,6 +100,13 @@ static libc_param_t libc_param = {
 
 
 /**
+ * The main thread's stack size.
+ **/
+__attribute__((weak, visibility("hidden")))
+extern unsigned int sceUserMainThreadStackSize;
+
+
+/**
  * Parameters used by the kernel used when starting a new process.
  **/
 __attribute__((used, section(".sce_process_param"), aligned(8)))
@@ -107,6 +114,7 @@ static process_param_t process_param = {
   .size = sizeof(process_param_t),
   .magic = 0x4942524F,
   .entry_count = 1,
+  .thread_stack_size = &sceUserMainThreadStackSize,
   .libc_param = &libc_param,
 };
 

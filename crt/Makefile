@@ -18,7 +18,7 @@ include ../Makefile.inc
 
 CFLAGS := -target x86_64-scei-ps4 -std=c11 -O1
 CFLAGS += -ffreestanding -fno-builtin -nostdlib -fPIC
-CFLAGS += -fvisibility-nodllstorageclass=default
+CFLAGS += -fno-visibility-from-dllstorageclass
 CFLAGS += -Wall -Werror
 
 OBJS := crt1.o crti.o crtn.o crtbegin.o crtend.o crtbeginS.o crtendS.o
