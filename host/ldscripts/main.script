@@ -42,6 +42,8 @@ SECTIONS {
         *(.plt .plt.*)
     } : text
 
+    __lcxx_override : { *(__lcxx_override) } : text
+
     .rodata : { *(.rodata .rodata.*) } : text
     .eh_frame_hdr : {
         PROVIDE_HIDDEN(__eh_frame_hdr_start = .);
