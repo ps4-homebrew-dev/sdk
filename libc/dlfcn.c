@@ -326,8 +326,8 @@ dl_iterate_phdr(int (*callback)(struct dl_phdr_info*, size_t, void*),
     if(syscall(SYS_dynlib_get_info_ex, handles[i], 0, &mod) < 0) {
       continue;
     }
-    if(mod.segment_count > 4) {
-      mod.segment_count = 4;
+    if(mod.segment_count > MAX_SEGMENTS) {
+      mod.segment_count = MAX_SEGMENTS;
     }
 
     // The module's base address is its lowest segment.
