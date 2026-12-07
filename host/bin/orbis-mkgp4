@@ -16,12 +16,20 @@
 # <http://www.gnu.org/licenses/>.
 '''
 Generate a GP4 file for PlayStation 4 homebrew.
+
+A FILE is put in the package at the path given. A DIR adds every file in
+it and its subdirectories, but hidden ones and editor backups (a name
+that starts with a dot or ends with a tilde), at their paths under DIR.
+After -C SRCDIR, FILE and DIR are read from SRCDIR (orig_path), and are
+put in the package at their paths relative to it (targ_path), as tar -C
+does; the GP4 file itself is never added.
 '''
 
 import argparse
 import os
 import posixpath
 import string
+import sys
 from datetime import datetime
 from xml.sax.saxutils import quoteattr
 
@@ -62,14 +70,9 @@ def normalize_path(path):
     return path.replace("\\", "/")
 
 
-def filetag(filename):
-    if not filename:
-        return ""
-
-    filename = normalize_path(filename)
-
-    return (f"<file targ_path={quoteattr(filename)} "
-            f"orig_path={quoteattr(filename)} />")
+def filetag(targ, orig):
+    return (f"<file targ_path={quoteattr(targ)} "
+            f"orig_path={quoteattr(orig)} />")
 
 
 def dirtag(dirname):
@@ -81,8 +84,49 @@ def dirtag(dirname):
     return f"<dir targ_name={quoteattr(dirname)} />"
 
 
+def hidden(name):
+    return name.startswith(".") or name.endswith("~")
+
+
+def package_files(items, output):
+    """
+    The (target path, source path) of each file that items name, in order:
+    items are (SRCDIR or None, FILE or DIR) pairs. A target path that comes
+    again keeps its first source.
+    """
+    skip = os.path.realpath(output)
+    files = {}
+
+    def add(targ, orig):
+        targ = posixpath.normpath(normalize_path(targ))
+        if targ in (".", "") or targ == ".." or targ.startswith("../") or targ.startswith("/"):
+            sys.exit(f"{orig}: not a path in the package: {targ}")
+        if os.path.realpath(orig) != skip:
+            files.setdefault(targ, posixpath.normpath(normalize_path(orig)))
+
+    for srcdir, path in items:
+        orig = os.path.join(srcdir, path) if srcdir is not None else path
+        if not os.path.isdir(orig):
+            if not os.path.isfile(orig):
+                sys.exit(f"{orig}: no such file or directory")
+            add(path, orig)
+            continue
+
+        for root, dirnames, filenames in os.walk(orig):
+            dirnames[:] = sorted(d for d in dirnames if not hidden(d))
+            rel = os.path.relpath(root, orig)
+            for name in sorted(filenames):
+                if hidden(name):
+                    continue
+                targ = name if rel == "." else os.path.join(rel, name)
+                add(os.path.join(path, targ), os.path.join(root, name))
+
+    return list(files.items())
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.strip())
+    parser = argparse.ArgumentParser(description=__doc__.strip(),
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
 
     parser.add_argument("-c", "--content-id", metavar="ID", type=str,
                         required=True,
@@ -92,15 +136,42 @@ def main():
                         default="/dev/stdout",
                         help="output the GP4 file to PATH (default: /dev/stdout)")
 
-    parser.add_argument("files", metavar="FILE", type=str, nargs="+",
-                        help="include FILE in package")
+    parser.add_argument("-C", "--directory", metavar="SRCDIR", type=str,
+                        help="read the FILEs and DIRs that follow from SRCDIR")
 
-    args = parser.parse_args()
+    parser.add_argument("files", metavar="FILE|DIR", type=str, nargs="+",
+                        help="include FILE, or the files in DIR, in package")
 
-    files = "\n    ".join(filter(None, (filetag(filename) for filename in args.files)))
+    # -C applies to the FILEs and DIRs after it, so it may come between
+    # them: they are paired with the SRCDIR in effect, in order.
+    items = []
+    srcdir = None
+    argv = []
+    rest = iter(sys.argv[1:])
+    for arg in rest:
+        if arg in ("-C", "--directory"):
+            srcdir = next(rest, None)
+            if srcdir is None:
+                parser.error(f"argument {arg}: expected one argument")
+        elif arg.startswith("--directory="):
+            srcdir = arg.split("=", 1)[1]
+        elif arg.startswith("-C") and len(arg) > 2:
+            srcdir = arg[2:]
+        else:
+            argv.append(arg)
+            if not arg.startswith("-") and (len(argv) < 2 or argv[-2] not in
+                                            ("-c", "--content-id", "-o", "--output")):
+                items.append((srcdir, arg))
 
-    directories = dict.fromkeys(posixpath.dirname(normalize_path(filename))
-                                for filename in args.files)
+    args = parser.parse_args(argv)
+
+    package = package_files(items, args.output)
+    if not package:
+        parser.error("no files to include")
+
+    files = "\n    ".join(filetag(targ, orig) for targ, orig in package)
+
+    directories = dict.fromkeys(posixpath.dirname(targ) for targ, _ in package)
 
     dirs = "\n    ".join(filter(None, (dirtag(dirname) for dirname in directories)))
 
