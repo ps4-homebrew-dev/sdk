@@ -63,6 +63,7 @@ __ElfType(Word);
 __ElfType(Ehdr);
 __ElfType(Shdr);
 __ElfType(Phdr);
+__ElfType(Nhdr);
 __ElfType(Dyn);
 __ElfType(Rel);
 __ElfType(Rela);
