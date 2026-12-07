@@ -22,6 +22,8 @@ along with this program; see the file COPYING. If not, see
 #include <string.h>
 #include <unistd.h>
 
+#include <link.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 
 
@@ -80,7 +82,8 @@ typedef struct dynlib_info_ex {
   uint64_t eh_frame_addr;
   uint32_t eh_frame_hdr_size;
   uint32_t eh_frame_size;
-  dynlib_segment_t segments[4];
+#define MAX_SEGMENTS 4
+  dynlib_segment_t segments[MAX_SEGMENTS];
   uint32_t segment_count;
   uint32_t ref_count;
 } dynlib_info_ex_t;
@@ -292,5 +295,87 @@ dladdr(const void* paddr, Dl_info* info) {
   }
 
   seterror("dladdr: No loaded module contains the address");
+  return 0;
+}
+
+
+int
+dl_iterate_phdr(int (*callback)(struct dl_phdr_info*, size_t, void*),
+		void* data) {
+  Elf_Phdr phdr[MAX_SEGMENTS + 1];
+  int handles[MAX_MODULES];
+  struct dl_phdr_info info;
+  dynlib_info_ex_t mod;
+  size_t count = 0;
+  uintptr_t base;
+  char name[256];
+  int phnum;
+  int ret;
+
+  if(syscall(SYS_dynlib_get_list, handles, MAX_MODULES, &count) < 0) {
+    return 0;
+  }
+  if(count > MAX_MODULES) {
+    count = MAX_MODULES;
+  }
+
+  for(size_t i=0; i<count; i++) {
+    memset(&mod, 0, sizeof(mod));
+    mod.size = sizeof(mod);
+
+    if(syscall(SYS_dynlib_get_info_ex, handles[i], 0, &mod) < 0) {
+      continue;
+    }
+    if(mod.segment_count > 4) {
+      mod.segment_count = 4;
+    }
+
+    // The module's base address is its lowest segment.
+    base = UINTPTR_MAX;
+    for(uint32_t j=0; j<mod.segment_count; j++) {
+      if(mod.segments[j].size && mod.segments[j].addr < base) {
+        base = mod.segments[j].addr;
+      }
+    }
+    if(base == UINTPTR_MAX) {
+      continue;
+    }
+
+    memset(phdr, 0, sizeof(phdr));
+    phnum = 0;
+    for(uint32_t j=0; j<mod.segment_count; j++) {
+      if(!mod.segments[j].size) {
+        continue;
+      }
+      phdr[phnum].p_type = PT_LOAD;
+      phdr[phnum].p_vaddr = mod.segments[j].addr - base;
+      phdr[phnum].p_memsz = mod.segments[j].size;
+      phdr[phnum].p_flags = ((mod.segments[j].prot & PROT_READ) ? PF_R : 0) |
+                            ((mod.segments[j].prot & PROT_WRITE) ? PF_W : 0) |
+                            ((mod.segments[j].prot & PROT_EXEC) ? PF_X : 0);
+      phnum++;
+    }
+    if(mod.eh_frame_hdr_addr && mod.eh_frame_hdr_size) {
+      phdr[phnum].p_type = PT_GNU_EH_FRAME;
+      phdr[phnum].p_vaddr = mod.eh_frame_hdr_addr - base;
+      phdr[phnum].p_memsz = mod.eh_frame_hdr_size;
+      phdr[phnum].p_flags = PF_R;
+      phnum++;
+    }
+
+    strncpy(name, mod.name, sizeof(name) - 1);
+    name[sizeof(name) - 1] = 0;
+
+    memset(&info, 0, sizeof(info));
+    info.dlpi_addr = base;
+    info.dlpi_name = name;
+    info.dlpi_phdr = phdr;
+    info.dlpi_phnum = phnum;
+
+    if((ret=callback(&info, sizeof(info), data))) {
+      return ret;
+    }
+  }
+
   return 0;
 }
