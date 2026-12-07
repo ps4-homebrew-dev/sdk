@@ -15,6 +15,7 @@ along with this program; see the file COPYING. If not, see
 <http://www.gnu.org/licenses/>.  */
 
 #include <dlfcn.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,17 +29,18 @@ size_t
 backtrace(void **buffer, size_t size) {
   void **frame = __builtin_frame_address(0);
   void *addr = __builtin_return_address(0);
-  int i;
+  void **next;
+  size_t i;
 
-  for(i=0; i<size && frame; i++) {
+  for(i=0; i<size && addr; i++) {
     buffer[i] = addr;
-    frame = (void**)*frame;
-
-    if(frame) {
-      addr = *(frame+1);
-    } else {
+    next = (void**)*frame;
+    if(next <= frame || ((uintptr_t)next & (sizeof(void*) - 1))) {
+      i++;
       break;
     }
+    frame = next;
+    addr = *(frame+1);
   }
 
   return i;
