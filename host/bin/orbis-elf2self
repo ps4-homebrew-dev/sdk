@@ -830,6 +830,37 @@ def orbis_kind(elf):
     return "executable" if PT_SCE_PROCPARAM in types else "prx" if PT_SCE_MODULE_PARAM in types else None
 
 
+# The linker's tables for orbis-elf2self, in the segment it leaves out (see
+# the linker scripts); any other allocated section must be in the image
+# that the loader maps.
+LINKER_TABLES = {".dynsym", ".rela.dyn", ".rela.plt", ".hash", ".gnu.hash",
+                 ".gnu.version", ".gnu.version_d", ".gnu.version_r"}
+SHF_ALLOC = 0x2
+SHF_TLS = 0x400
+SHT_NOBITS = 8
+
+
+def unloaded_sections(elf, start, end):
+    """The (name, address, size) of the allocated sections, but the linker's
+    tables, that are not in [start, end). (.tbss takes no room in the image:
+    its addresses are the TLS template's.)"""
+    shoff = struct.unpack_from("<Q", elf, 0x28)[0]
+    shnum, shstrndx = struct.unpack_from("<HH", elf, 0x3C)
+    if not shoff or not shnum:
+        return []
+    headers = [struct.unpack_from("<IIQQQQIIQQ", elf, shoff + i * 64) for i in range(shnum)]
+    names = headers[shstrndx][4]
+    found = []
+    for name, type_, flags, addr, _, size, *_ in headers:
+        name = elf[names + name:elf.index(b"\0", names + name)].decode()
+        if type_ == SHT_NOBITS and flags & SHF_TLS:
+            continue
+        if flags & SHF_ALLOC and size and name not in LINKER_TABLES and \
+           not (start <= addr and addr + size <= end):
+            found.append((name, addr, size))
+    return found
+
+
 def read_sections(elf):
     shoff = struct.unpack_from("<Q", elf, 0x28)[0]
     shnum, shstrndx = struct.unpack_from("<HH", elf, 0x3C)
@@ -1070,6 +1101,15 @@ def convert(elf, stub_dirs, output, main_exports=None):
         die("the relro segment has a .bss")
     if not prx and elf[text.offset:text.offset + len(INTERP)] != INTERP:
         die(f".text does not start with {INTERP[:-1].decode()}; link with main.script")
+
+    # An allocated section that the linker script doesn't place (an orphan)
+    # can end up in the segment that is left out: the program would use
+    # addresses that aren't mapped.
+    unloaded = unloaded_sections(elf, text.vaddr, data.vaddr + data.memsz)
+    if unloaded:
+        die("; ".join(f"section {name} ({addr:#x}, {size:#x} bytes)" for name, addr, size in unloaded)
+            + f" not in the segments that are loaded: {script} does not place "
+            + ("it" if len(unloaded) == 1 else "them"))
 
     sections = read_sections(elf)
     old_dynamic = list(struct.iter_unpack("<qQ", sections[".dynamic"][1]))
