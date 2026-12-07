@@ -261,8 +261,8 @@ dladdr(const void* paddr, Dl_info* info) {
     if(syscall(SYS_dynlib_get_info_ex, handles[i], 0, &mod) < 0) {
       continue;
     }
-    if(mod.segment_count > 4) {
-      mod.segment_count = 4;
+    if(mod.segment_count > MAX_SEGMENTS) {
+      mod.segment_count = MAX_SEGMENTS;
     }
 
     // Look at every segment before deciding: the module's base address is
