@@ -52,6 +52,7 @@ fi
 
 FLAGS=(-m elf_x86_64_fbsd
        --eh-frame-hdr
+       --build-id=sha1
        --hash-style=sysv
        --unresolved-symbols=report-all
        -z now

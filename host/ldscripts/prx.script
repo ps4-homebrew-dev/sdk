@@ -54,6 +54,7 @@ SECTIONS {
     .dynstr : { *(.dynstr) } : text
 
     . = ALIGN(CONSTANT(MAXPAGESIZE));
+    .note.gnu.build-id : { KEEP(*(.note.gnu.build-id)) } : relro
     .data.rel.ro : { *(.data.rel.ro .data.rel.ro.*) } : relro
     .got : { *(.got) } : relro
     .got.plt : { *(.got.plt) } : relro
@@ -110,6 +111,5 @@ SECTIONS {
         *(.note.GNU-stack)
         *(.note.ABI-tag)
         *(.comment)
-        *(.note.gnu.build-id)
     }
 }
