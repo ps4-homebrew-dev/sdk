@@ -277,7 +277,7 @@ SYSCALL(openat                    , 499);
 SYSCALL(renameat                  , 501);
 SYSCALL(symlinkat                 , 502);
 SYSCALL(unlinkat                  , 503);
-SYSCALL(posix_openpt              , 504);
+//SYSCALL(posix_openpt              , 504);
 SYSCALL(gssd_syscall              , 505);
 SYSCALL(jail_get                  , 506);
 SYSCALL(jail_set                  , 507);
