@@ -33,7 +33,6 @@
 #include <sys/types.h>
 #include <sys/sched.h>
 #if __BSD_VISIBLE
-#include <sys/param.h>	/* NBBY, needed by the FreeBSD 9 <sys/_cpuset.h> */
 #include <sys/cpuset.h>
 struct _cpuset;
 typedef struct _cpuset cpu_set_t;
