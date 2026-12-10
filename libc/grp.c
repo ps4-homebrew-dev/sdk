@@ -49,3 +49,16 @@ getgrgid_r(gid_t gid, struct group *grp, char *buf, size_t buflen,
   *result = 0;
   return ENOSYS;
 }
+
+
+int
+getgrouplist(const char *name, gid_t basegid, gid_t *groups, int *ngroups) {
+#warning "getgrouplist() not implemented, no group database"
+  if(*ngroups < 1) {
+    *ngroups = 1;
+    return -1;
+  }
+  groups[0] = basegid;
+  *ngroups = 1;
+  return 0;
+}
