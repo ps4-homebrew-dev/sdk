@@ -32,7 +32,7 @@ extern char **environ;
 /**
  * The execvp() of libkernel ignores PATH, so search it here (from musl).
  **/
-static int
+int
 execvpe(const char *file, char *const argv[], char *const envp[])
 {
 	const char *p, *z, *path = getenv("PATH");
