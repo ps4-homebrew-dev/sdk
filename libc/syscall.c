@@ -80,10 +80,11 @@ syscall(int n, ...) {
           "  jmpq *syscall_insn(%rip)\n"	\
           ".size " #name ", .-" #name "\n")
 
-SYSCALL(fork                      , 2);
+SYSCALL(__sys_fork                , 2);
 SYSCALL(wait4                     , 7);
 SYSCALL(link                      , 9);
 SYSCALL(fchdir                    , 13);
+SYSCALL(__sys_recvfrom            , 29);
 SYSCALL(mknod                     , 14);
 SYSCALL(chown                     , 16);
 SYSCALL(mount                     , 21);
@@ -287,12 +288,3 @@ SYSCALL(rctl_add_rule             , 528);
 SYSCALL(rctl_remove_rule          , 529);
 SYSCALL(posix_fallocate           , 530);
 SYSCALL(posix_fadvise             , 531);
-
-
-/**
- * vfork() shares the address space (and stack) with the parent, and the
- * child would return through the wrapper's frame, which the parent then
- * returns through again. Fall back to a regular fork() instead.
- **/
-SYSCALL(vfork                     , 2);
-
