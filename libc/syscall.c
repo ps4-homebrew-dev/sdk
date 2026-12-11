@@ -18,12 +18,6 @@ along with this program; see the file COPYING. If not, see
 
 
 /**
- *
- **/
-int sceKernelDlsym(int handle, const char *symbol, void **addr);
-
-
-/**
  * An address to a syscall instruction
  **/
 static __attribute__((used)) void *syscall_insn = 0;
@@ -34,15 +28,8 @@ static __attribute__((used)) void *syscall_insn = 0;
  **/
 static void __attribute__((constructor(101)))
 __syscall_init(void) {
-  void *getpid_addr = 0;
-
-  if(sceKernelDlsym(0x1, "getpid", &getpid_addr) &&
-     sceKernelDlsym(0x2001, "getpid", &getpid_addr)) {
-    return;
-  }
-  if(getpid_addr) {
-    syscall_insn = (char *)getpid_addr + 0xa;
-  }
+  void* getpid_addr = (void*)getpid;
+  syscall_insn = (char *)getpid_addr + 0xa;
 }
 
 
