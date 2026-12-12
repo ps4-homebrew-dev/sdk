@@ -1512,6 +1512,10 @@ if __name__ == '__main__':
         with open(fself_file_path, 'wb') as f:
             self_file = SignedElfFile(elf_file, paid=paid, ptype=ptype, app_version=app_version, fw_version=fw_version, auth_info=auth_info)
             self_file.save(f)
+        # executable, as a linker makes its output, within the umask
+        umask = os.umask(0)
+        os.umask(umask)
+        os.chmod(fself_file_path, 0o777 & ~umask)
     except Exception as err:
         traceback.print_exc()
         print('')
