@@ -20,7 +20,7 @@ along with this program; see the file COPYING. If not, see
 char*
 nl_langinfo(nl_item item) {
   switch (item) {
-  case CODESET: return "US-ASCII";
+  case CODESET: return "UTF-8";
 
   case ABDAY_1: return "Sun";
   case ABDAY_2: return "Mon";
