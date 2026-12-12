@@ -112,6 +112,18 @@ strtold_l(const char *nptr, char **endptr, locale_t loc) {
 }
 
 
+long
+strtol_l(const char *nptr, char **endptr, int base, locale_t loc) {
+  return strtol(nptr, endptr, base);
+}
+
+
+int
+strncasecmp_l(const char *s1, const char *s2, size_t n, locale_t loc) {
+  return strncasecmp(s1, s2, n);
+}
+
+
 long long
 strtoll_l(const char *nptr, char **endptr, int base, locale_t loc) {
   return strtoll(nptr, endptr, base);
@@ -335,6 +347,10 @@ ___mb_cur_max_l(locale_t loc) {
 
 _RuneLocale*
 __runes_for_locale(locale_t locale, int *mb_sb_limit) {
+  /* bytes from 128 are not characters, as in libSceLibcInternal */
+  if(mb_sb_limit) {
+    *mb_sb_limit = 128;
+  }
   return (_RuneLocale*)&_DefaultRuneLocale;
 }
 
