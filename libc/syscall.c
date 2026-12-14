@@ -252,7 +252,6 @@ SYSCALL(sctp_generic_recvmsg      , 474);
 SYSCALL(thr_kill2                 , 481);
 SYSCALL(cpuset                    , 484);
 SYSCALL(cpuset_setid              , 485);
-SYSCALL(faccessat                 , 489);
 SYSCALL(fchmodat                  , 490);
 SYSCALL(fchownat                  , 491);
 SYSCALL(fexecve                   , 492);
