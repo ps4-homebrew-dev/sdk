@@ -29,6 +29,8 @@ LIBS_C="-lc"
 LIBS_CXX="-lc++ -lc++abi -lunwind"
 LIBS_DEPS="-lkernel -lSceLibcInternal -lSceSysmodule -lSceNet"
 
+LIBS_PATHS="-L${SCRIPT_DIR}/../target/lib -L${SCRIPT_DIR}/../target/usr/lib"
+
 for ARG in "$@"; do
     if [[ "$ARG" == "-nostdlib" ||
           "$ARG" == "-nodefaultlibs" ]]; then
@@ -70,4 +72,4 @@ exec -a "${SCRIPT_NAME}" "${BIN_PATH}" \
      --config "${SCRIPT_DIR}/../toolchain/orbis-clang++.cfg" \
      --start-no-unused-arguments $LIBS_CXX $LIBS_C --end-no-unused-arguments \
      "$@" \
-     --start-no-unused-arguments $LIBS_CRT $LIBS_DEPS --end-no-unused-arguments
+     --start-no-unused-arguments $LIBS_CRT $LIBS_DEPS $LIBS_PATHS --end-no-unused-arguments
