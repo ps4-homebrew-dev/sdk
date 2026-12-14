@@ -138,6 +138,8 @@ extern void (*__fini_array_end[])(void) __attribute__((weak));
 extern void _init_env(void*);
 extern int atexit(void (*fn)(void));
 extern void exit(int status);
+extern int setvbuf(void *fp, char *buf, int mode, unsigned long size);
+extern void *__stderrp;
 
 
 /**
@@ -200,6 +202,9 @@ _start(long *ap, void (*cleanup)(void)) {
 
   atexit(cleanup);
   atexit(_fini);
+
+  // make stderr unbuffered (like on freebsd)
+  setvbuf(__stderrp, 0, 2, 0);
 
   _init_env(ap);
   _init();
